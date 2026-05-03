@@ -31,9 +31,15 @@ func (s *Storage) Save(data []byte) (string, error) {
 			err := os.MkdirAll(path, 0755)
 			if err == nil {
 				filePath := filepath.Join(s.outputDir, slug, "index.txt")
-				if err := os.WriteFile(filePath, data, 0644); err != nil {
-					os.RemoveAll(filepath.Join(s.outputDir, slug))
+				tmpPath := filePath + ".tmp"
+				if err := os.WriteFile(tmpPath, data, 0644); err != nil {
+					os.RemoveAll(path)
 					return "", fmt.Errorf("failed to write file: %w", err)
+				}
+				if err := os.Rename(tmpPath, filePath); err != nil {
+					os.Remove(tmpPath)
+					os.RemoveAll(path)
+					return "", fmt.Errorf("failed to rename file: %w", err)
 				}
 				return slug, nil
 			}
@@ -72,13 +78,18 @@ func (s *Storage) Load(slug string) ([]byte, error) {
 }
 
 func (s *Storage) generateSlug(length int) string {
-	b := make([]byte, length)
-	rand.Read(b)
-
+	const maxByte = 255 - (256 % len(symbols))
 	result := make([]byte, length)
-	for i := range b {
-		result[i] = symbols[int(b[i])%len(symbols)]
+	for i := 0; i < length; {
+		var b [1]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			continue
+		}
+		if int(b[0]) > maxByte {
+			continue
+		}
+		result[i] = symbols[int(b[0])%len(symbols)]
+		i++
 	}
-
 	return string(result)
 }

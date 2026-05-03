@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"os"
 	"strings"
@@ -22,14 +23,14 @@ type rateEntry struct {
 	windowEnd time.Time
 }
 
-func NewRateLimiter(postMax, getMax int, window time.Duration) *RateLimiter {
+func NewRateLimiter(postMax, getMax int, window time.Duration, ctx context.Context) *RateLimiter {
 	rl := &RateLimiter{
 		entries: make(map[string]*rateEntry),
 		postMax: postMax,
 		getMax:  getMax,
 		window:  window,
 	}
-	go rl.cleanup()
+	go rl.cleanup(ctx)
 	return rl
 }
 
@@ -62,19 +63,24 @@ func (rl *RateLimiter) Allow(ip string, method string) bool {
 	return true
 }
 
-func (rl *RateLimiter) cleanup() {
+func (rl *RateLimiter) cleanup(ctx context.Context) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		rl.mu.Lock()
-		now := time.Now()
-		for ip, entry := range rl.entries {
-			if now.After(entry.windowEnd) {
-				delete(rl.entries, ip)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			rl.mu.Lock()
+			now := time.Now()
+			for ip, entry := range rl.entries {
+				if now.After(entry.windowEnd) {
+					delete(rl.entries, ip)
+				}
 			}
+			rl.mu.Unlock()
 		}
-		rl.mu.Unlock()
 	}
 }
 
@@ -84,7 +90,7 @@ type IPList struct {
 	cidrs []*net.IPNet
 }
 
-func NewIPList(path string) *IPList {
+func NewIPList(path string, ctx context.Context) *IPList {
 	list := &IPList{
 		ips:   make(map[string]bool),
 		cidrs: make([]*net.IPNet, 0),
@@ -96,7 +102,7 @@ func NewIPList(path string) *IPList {
 
 	loadIPList(path, list)
 
-	go list.watch(path)
+	go list.watch(path, ctx)
 
 	return list
 }
@@ -124,12 +130,38 @@ func (l *IPList) Contains(ipStr string) bool {
 }
 
 func (l *IPList) Reload(path string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	newIps := make(map[string]bool)
+	newCidrs := make([]*net.IPNet, 0)
 
-	l.ips = make(map[string]bool)
-	l.cidrs = make([]*net.IPNet, 0)
-	loadIPList(path, l)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		if strings.Contains(line, "/") {
+			_, cidr, err := net.ParseCIDR(line)
+			if err == nil {
+				newCidrs = append(newCidrs, cidr)
+			}
+		} else {
+			ip := net.ParseIP(line)
+			if ip != nil {
+				newIps[line] = true
+			}
+		}
+	}
+
+	l.mu.Lock()
+	l.ips = newIps
+	l.cidrs = newCidrs
+	l.mu.Unlock()
 }
 
 func loadIPList(path string, list *IPList) {
@@ -159,11 +191,16 @@ func loadIPList(path string, list *IPList) {
 	}
 }
 
-func (l *IPList) watch(path string) {
+func (l *IPList) watch(path string, ctx context.Context) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		l.Reload(path)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			l.Reload(path)
+		}
 	}
 }

@@ -1,41 +1,69 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"log"
 	"os"
 	"sync"
 	"time"
 )
 
 type Logger struct {
-	path string
-	mu   sync.Mutex
+	path   string
+	file   *os.File
+	writer *bufio.Writer
+	mu     sync.Mutex
 }
 
 func NewLogger(path string) *Logger {
-	return &Logger{path: path}
-}
-
-func (l *Logger) Log(ip, hostname, slug string) {
-	if l.path == "" {
-		return
+	l := &Logger{path: path}
+	if path == "" {
+		return l
 	}
 
-	entry := fmt.Sprintf("%s -- %s -- %s (%s)\n",
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return l
+	}
+
+	l.file = f
+	l.writer = bufio.NewWriter(f)
+	return l
+}
+
+func (l *Logger) Status(format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	log.Print(msg)
+}
+
+func (l *Logger) Error(format string, args ...interface{}) {
+	msg := fmt.Sprintf(format, args...)
+	log.Print(msg)
+}
+
+func (l *Logger) Log(ip, slug string) {
+	entry := fmt.Sprintf("%s -- %s -- %s",
 		slug,
 		time.Now().Format("Mon Jan  2 15:04:05 2006"),
 		ip,
-		hostname,
 	)
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	log.Print(entry)
 
-	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		return
+	if l.writer != nil {
+		l.mu.Lock()
+		l.writer.WriteString(entry + "\n")
+		l.writer.Flush()
+		l.mu.Unlock()
 	}
-	defer f.Close()
+}
 
-	f.WriteString(entry)
+func (l *Logger) Close() {
+	if l.writer != nil {
+		l.writer.Flush()
+	}
+	if l.file != nil {
+		l.file.Close()
+	}
 }

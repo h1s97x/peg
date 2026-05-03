@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -150,16 +154,32 @@ func main() {
 		log.Fatalf("[ERROR] %v", err)
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	storage := NewStorage(settings.OutputDir, settings.SlugLen)
 	logger := NewLogger(settings.LogFilePath)
-	ratelimit := NewRateLimiter(settings.PostLimit, settings.GetLimit, time.Duration(settings.RateWindow)*time.Second)
-	banlist := NewIPList(settings.BanlistPath)
-	whitelist := NewIPList(settings.WhitelistPath)
+	ratelimit := NewRateLimiter(settings.PostLimit, settings.GetLimit, time.Duration(settings.RateWindow)*time.Second, ctx)
+	banlist := NewIPList(settings.BanlistPath, ctx)
+	whitelist := NewIPList(settings.WhitelistPath, ctx)
 
 	server := NewServer(settings, storage, logger, ratelimit, banlist, whitelist)
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	go func() {
+		<-quit
+		log.Printf("[STATUS] Shutting down...")
+		cancel()
+		server.Shutdown()
+	}()
+
 	log.Printf("[STATUS] Listening on %s:%d", settings.ListenAddr, settings.Port)
 	log.Println("============================================================")
-	if err := server.Run(); err != nil {
+	if err := server.Run(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("[ERROR] %v", err)
 	}
+
+	logger.Close()
 }
