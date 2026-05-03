@@ -1,90 +1,6 @@
-.build-amd64:
-  runner:
-    tags: cnb:arch:amd64
-  services:
-    - docker
-  env:
-    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
-  stages:
-    - name: docker build
-      script: |
-        docker buildx build \
-          -t ${IMAGE}:${CNB_BRANCH}-linux-amd64 \
-          -t ${IMAGE}:latest-linux-amd64 \
-          --push .
-    - name: resolve
-      type: cnb:resolve
-      options:
-        key: build-amd64
-
-.build-arm64:
-  runner:
-    tags: cnb:arch:arm64:v8
-  services:
-    - docker
-  env:
-    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
-  stages:
-    - name: docker build
-      script: |
-        docker buildx build \
-          -t ${IMAGE}:${CNB_BRANCH}-linux-arm64 \
-          -t ${IMAGE}:latest-linux-arm64 \
-          --push .
-    - name: resolve
-      type: cnb:resolve
-      options:
-        key: build-arm64
-
-.build-manifest:
-  services:
-    - docker
-  env:
-    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
-  stages:
-    - name: await amd64
-      type: cnb:await
-      options:
-        key: build-amd64
-    - name: await arm64
-      type: cnb:await
-      options:
-        key: build-arm64
-    - name: manifest
-      image: cnbcool/manifest
-      settings:
-        target: ${IMAGE}:latest
-        template: ${IMAGE}:latest-OS-ARCH
-        platforms:
-          - linux/amd64
-          - linux/arm64
-    - name: manifest
-      image: cnbcool/manifest
-      settings:
-        target: ${IMAGE}:${CNB_BRANCH}
-        template: ${IMAGE}:${CNB_BRANCH}-OS-ARCH
-        platforms:
-          - linux/amd64
-          - linux/arm64
-    - name: remove tag
-      type: artifact:remove-tag
-      options:
-        name: ${CNB_REPO_NAME}
-        tags:
-          - latest-linux-amd64
-          - latest-linux-arm64
-          - ${CNB_BRANCH}-linux-amd64
-          - ${CNB_BRANCH}-linux-arm64
-        type: docker
-
-.build:
-  - !reference [.build-amd64]
-  - !reference [.build-arm64]
-  - !reference [.build-manifest]
-
-.tag_push:
+.buildx:
   - docker:
-      image: golang:1.24.0
+      image: golang:1.21.0
     stages:
       - name: changelog
         image: cnbcool/changelog
@@ -98,18 +14,22 @@
           latest: true
       - name: go mod
         script: go mod vendor
-      - name: go build linux-amd64 package
+      - name: 构建 linux-amd64 包
         script: CGO_ENABLED=0 go build -o peg-linux-amd64
-      - name: go build linux-arm64 package
+      - name: 构建 linux-arm64 包
         script: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o peg-linux-arm64
-      - name: go build windows-amd64 package
+      - name: 构建 windows-amd64 包
         script: GOOS=windows GOARCH=amd64 go build -o peg-windows-amd64.exe
-      - name: go build windows-arm64 package
+      - name: 构建 windows-arm64 包
         script: GOOS=windows GOARCH=arm64 go build -o peg-windows-arm64.exe
-      - name: go build darwin-amd64 package
+      - name: 构建 darwin-amd64 包
         script: GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -o peg-darwin-amd64
-      - name: go build darwin-arm64 package
+      - name: 构建 darwin-arm64 包
         script: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o peg-darwin-arm64
+      - name: 构建 freebsd-amd64 包
+        script: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go build -o peg-freebsd-amd64
+      - name: 构建 freebsd-arm64 包
+        script: GOOS=freebsd GOARCH=arm64 CGO_ENABLED=0 go build -o peg-freebsd-arm64
       - name: release 上传附件
         image: cnbcool/attachments:latest
         settings:
@@ -120,25 +40,24 @@
             - peg-darwin-arm64
             - peg-windows-amd64.exe
             - peg-windows-arm64.exe
-  - !reference [.build-amd64]
-  - !reference [.build-arm64]
-  - !reference [.build-manifest]
-
-.push:
-  - stages:
-    - name: auto-tag
-      image: cnbcool/git-auto-tag:latest
-      settings:
-        blockWhenFail: false
-        branch: $CNB_BRANCH
-        repoUrlHttps: $CNB_REPO_URL_HTTPS
-        tagFormat: \${version}
-      exports:
-        tag: NEW_TAG
-    - name: show tag
-      script: echo $NEW_TAG
+            - peg-freebsd-amd64
+            - peg-freebsd-arm64
+  - services:
+    - name: docker
+      options:
+        rootlessBuildkitd:
+          enabled: true
+    env:
+      IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+    stages:
+      - name: docker build and push
+        script: |
+          docker buildx build \
+            -t ${IMAGE}:${CNB_BRANCH} \
+            -t ${IMAGE}:latest \
+            --platform linux/amd64,linux/arm64,linux/arm/v7,linux/s390x,linux/ppc64le,linux/riscv64 \
+            --push .
 
 $:
-  push: !reference [.push]
-  tag_push: !reference [.tag_push]
-  web_trigger_one: !reference [.build]
+  tag_push: !reference [.buildx]
+  web_trigger_one: !reference [.buildx]
