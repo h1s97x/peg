@@ -67,7 +67,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch r.Method {
-	case http.MethodPost:
+	case http.MethodPut, http.MethodPost:
 		s.handleUpload(w, r)
 	case http.MethodGet:
 		s.handleView(w, r)
