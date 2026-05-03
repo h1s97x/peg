@@ -101,7 +101,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	scheme := "http"
-	if s.settings.HTTPS {
+	if r.Header.Get("X-Forwarded-Proto") == "https" {
 		scheme = "https"
 	}
 	host := r.Host
@@ -123,7 +123,11 @@ func (s *Server) handleView(w http.ResponseWriter, r *http.Request) {
 
 	if slug == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<html><body><h1>Peg</h1><p>Use <code>curl -T - http://`+r.Host+`/</code> to upload.</p></body></html>`)
+		scheme := "http"
+		if r.Header.Get("X-Forwarded-Proto") == "https" {
+			scheme = "https"
+		}
+		fmt.Fprint(w, `<html><body><h1>Peg</h1><p>Use <code>curl -T - `+scheme+`://`+r.Host+`/</code> to upload.</p></body></html>`)
 		return
 	}
 

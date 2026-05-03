@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
-	"syscall"
 	"time"
 )
 
@@ -18,11 +16,9 @@ type Settings struct {
 	SlugLen       int
 	OutputDir     string
 	BufferLen     int64
-	UserName      string
 	LogFilePath   string
 	BanlistPath   string
 	WhitelistPath string
-	HTTPS         bool
 	PostLimit     int
 	GetLimit      int
 	RateWindow    int
@@ -55,15 +51,6 @@ func envInt64(key string, fallback int64) int64 {
 	return fallback
 }
 
-func envBool(key string, fallback bool) bool {
-	if v := os.Getenv(key); v != "" {
-		if b, err := strconv.ParseBool(v); err == nil {
-			return b
-		}
-	}
-	return fallback
-}
-
 func parseArgs() Settings {
 	fs := flag.NewFlagSet("peg", flag.ExitOnError)
 
@@ -72,11 +59,9 @@ func parseArgs() Settings {
 	slugLen := fs.Int("s", envInt("PEG_SLUG_LEN", 4), "Slug length")
 	outputDir := fs.String("o", envString("PEG_OUTPUT_DIR", "code"), "Output directory for pastes")
 	bufferLen := fs.Int64("B", envInt64("PEG_BUFFER_LEN", 32768), "Maximum upload size in bytes")
-	userName := fs.String("u", envString("PEG_USER", ""), "User to run as (requires root)")
 	logFile := fs.String("l", envString("PEG_LOG_FILE", ""), "Log file path")
 	banlist := fs.String("b", envString("PEG_BANLIST", ""), "Banlist file path")
 	whitelist := fs.String("w", envString("PEG_WHITELIST", ""), "Whitelist file path")
-	https := fs.Bool("S", envBool("PEG_HTTPS", false), "Use https:// prefix in output URLs")
 	postLimit := fs.Int("post-limit", envInt("PEG_POST_LIMIT", 10), "Max POST requests per IP per window")
 	getLimit := fs.Int("get-limit", envInt("PEG_GET_LIMIT", 60), "Max GET requests per IP per window")
 	rateWindow := fs.Int("rate-window", envInt("PEG_RATE_WINDOW", 60), "Rate limit window in seconds")
@@ -91,46 +76,15 @@ func parseArgs() Settings {
 		SlugLen:       *slugLen,
 		OutputDir:     *outputDir,
 		BufferLen:     *bufferLen,
-		UserName:      *userName,
 		LogFilePath:   *logFile,
 		BanlistPath:   *banlist,
 		WhitelistPath: *whitelist,
-		HTTPS:         *https,
 		PostLimit:     *postLimit,
 		GetLimit:      *getLimit,
 		RateWindow:    *rateWindow,
 		RealIPHeader:  *realIPHeader,
 		BasePath:      *basePath,
 	}
-}
-
-func changeUser(username string) error {
-	if username == "" {
-		return nil
-	}
-
-	if os.Getuid() != 0 {
-		return fmt.Errorf("must be root to change user")
-	}
-
-	u, err := user.Lookup(username)
-	if err != nil {
-		return fmt.Errorf("user not found: %s", username)
-	}
-
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
-
-	if err := syscall.Setgid(gid); err != nil {
-		return fmt.Errorf("failed to set gid: %v", err)
-	}
-
-	if err := syscall.Setuid(uid); err != nil {
-		return fmt.Errorf("failed to set uid: %v", err)
-	}
-
-	log.Printf("[STATUS] User changed to: %s", username)
-	return nil
 }
 
 func isWritable(path string) bool {
@@ -187,10 +141,6 @@ func main() {
 	settings := parseArgs()
 
 	log.Printf("[STATUS] Starting peg...")
-
-	if err := changeUser(settings.UserName); err != nil {
-		log.Fatalf("[ERROR] %v", err)
-	}
 
 	if err := ensureDir(settings.OutputDir); err != nil {
 		log.Fatalf("[ERROR] %v", err)

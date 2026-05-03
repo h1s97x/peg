@@ -54,8 +54,9 @@ echo hello | peg
 docker run -d \
   --name peg \
   -p 9999:9999 \
-  --restart always \
+  -e PEG_BANLIST='https://blackip.ustc.edu.cn/list.php?txt ' \
   -v ./data:/data \
+  --restart unless-stopped \
   docker.cnb.cool/anyexyz/tools/peg:latest
 ```
 
@@ -75,8 +76,6 @@ docker run -d \
 | `-l` | `PEG_LOG_FILE` | | 日志文件路径 |
 | `-b` | `PEG_BANLIST` | | 封禁 IP 列表，支持本地文件或 URL |
 | `-w` | `PEG_WHITELIST` | | 白名单 IP 列表，支持本地文件或 URL |
-| `-S` | `PEG_HTTPS` | `false` | 输出 URL 使用 `https://` 前缀 |
-| `-u` | `PEG_USER` | | 运行用户（需要 root 权限） |
 | `-post-limit` | `PEG_POST_LIMIT` | `10` | 每 IP 每窗口 POST 上传次数上限（0 不限制） |
 | `-get-limit` | `PEG_GET_LIMIT` | `60` | 每 IP 每窗口 GET 请求次数上限（0 不限制） |
 | `-rate-window` | `PEG_RATE_WINDOW` | `60` | 速率限制时间窗口（秒） |
