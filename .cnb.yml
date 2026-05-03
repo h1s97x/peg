@@ -1,0 +1,144 @@
+.build-amd64:
+  runner:
+    tags: cnb:arch:amd64
+  services:
+    - docker
+  env:
+    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+  stages:
+    - name: docker build
+      script: |
+        docker buildx build \
+          -t ${IMAGE}:${CNB_BRANCH}-linux-amd64 \
+          -t ${IMAGE}:latest-linux-amd64 \
+          --push .
+    - name: resolve
+      type: cnb:resolve
+      options:
+        key: build-amd64
+
+.build-arm64:
+  runner:
+    tags: cnb:arch:arm64:v8
+  services:
+    - docker
+  env:
+    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+  stages:
+    - name: docker build
+      script: |
+        docker buildx build \
+          -t ${IMAGE}:${CNB_BRANCH}-linux-arm64 \
+          -t ${IMAGE}:latest-linux-arm64 \
+          --push .
+    - name: resolve
+      type: cnb:resolve
+      options:
+        key: build-arm64
+
+.build-manifest:
+  services:
+    - docker
+  env:
+    IMAGE: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+  stages:
+    - name: await amd64
+      type: cnb:await
+      options:
+        key: build-amd64
+    - name: await arm64
+      type: cnb:await
+      options:
+        key: build-arm64
+    - name: manifest
+      image: cnbcool/manifest
+      settings:
+        target: ${IMAGE}:latest
+        template: ${IMAGE}:latest-OS-ARCH
+        platforms:
+          - linux/amd64
+          - linux/arm64
+    - name: manifest
+      image: cnbcool/manifest
+      settings:
+        target: ${IMAGE}:${CNB_BRANCH}
+        template: ${IMAGE}:${CNB_BRANCH}-OS-ARCH
+        platforms:
+          - linux/amd64
+          - linux/arm64
+    - name: remove tag
+      type: artifact:remove-tag
+      options:
+        name: ${CNB_REPO_NAME}
+        tags:
+          - latest-linux-amd64
+          - latest-linux-arm64
+          - ${CNB_BRANCH}-linux-amd64
+          - ${CNB_BRANCH}-linux-arm64
+        type: docker
+
+.build:
+  - !reference [.build-amd64]
+  - !reference [.build-arm64]
+  - !reference [.build-manifest]
+
+.tag_push:
+  - docker:
+      image: golang:1.24.0
+    stages:
+      - name: changelog
+        image: cnbcool/changelog
+        exports:
+          latestChangeLog: LATEST_CHANGE_LOG
+      - name: create release
+        type: git:release
+        options:
+          title: ${CNB_BRANCH}
+          description: ${LATEST_CHANGE_LOG}
+          latest: true
+      - name: go mod
+        script: go mod vendor
+      - name: go build linux-amd64 package
+        script: CGO_ENABLED=0 go build -o peg-linux-amd64
+      - name: go build linux-arm64 package
+        script: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o peg-linux-arm64
+      - name: go build windows-amd64 package
+        script: GOOS=windows GOARCH=amd64 go build -o peg-windows-amd64.exe
+      - name: go build windows-arm64 package
+        script: GOOS=windows GOARCH=arm64 go build -o peg-windows-arm64.exe
+      - name: go build darwin-amd64 package
+        script: GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -o peg-darwin-amd64
+      - name: go build darwin-arm64 package
+        script: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o peg-darwin-arm64
+      - name: release 上传附件
+        image: cnbcool/attachments:latest
+        settings:
+          attachments:
+            - peg-linux-amd64
+            - peg-linux-arm64
+            - peg-darwin-amd64
+            - peg-darwin-arm64
+            - peg-windows-amd64.exe
+            - peg-windows-arm64.exe
+  - !reference [.build-amd64]
+  - !reference [.build-arm64]
+  - !reference [.build-manifest]
+
+.push:
+  - stages:
+    - name: auto-tag
+      image: cnbcool/git-auto-tag:latest
+      settings:
+        blockWhenFail: false
+        branch: $CNB_BRANCH
+        repoUrlHttps: $CNB_REPO_URL_HTTPS
+        tagFormat: \${version}
+      exports:
+        tag: NEW_TAG
+    - name: show tag
+      script: echo $NEW_TAG
+
+$:
+  push: !reference [.push]
+  tag_push: !reference [.tag_push]
+  web_trigger_one: !reference [.build]
