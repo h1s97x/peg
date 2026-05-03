@@ -1,6 +1,6 @@
 .buildx:
   - docker:
-      image: golang:1.21.0
+      image: golang:1.26.2
     stages:
       - name: changelog
         image: cnbcool/changelog
@@ -15,21 +15,21 @@
       - name: go mod
         script: go mod vendor
       - name: 构建 linux-amd64 包
-        script: CGO_ENABLED=0 go build -o peg-linux-amd64
+        script: CGO_ENABLED=0 go build -o peg-linux-amd64 ./cmd/peg
       - name: 构建 linux-arm64 包
-        script: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o peg-linux-arm64
+        script: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o peg-linux-arm64 ./cmd/peg
       - name: 构建 windows-amd64 包
-        script: GOOS=windows GOARCH=amd64 go build -o peg-windows-amd64.exe
+        script: GOOS=windows GOARCH=amd64 go build -o peg-windows-amd64.exe ./cmd/peg
       - name: 构建 windows-arm64 包
-        script: GOOS=windows GOARCH=arm64 go build -o peg-windows-arm64.exe
+        script: GOOS=windows GOARCH=arm64 go build -o peg-windows-arm64.exe ./cmd/peg
       - name: 构建 darwin-amd64 包
-        script: GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -o peg-darwin-amd64
+        script: GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -o peg-darwin-amd64 ./cmd/peg
       - name: 构建 darwin-arm64 包
-        script: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o peg-darwin-arm64
+        script: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o peg-darwin-arm64 ./cmd/peg
       - name: 构建 freebsd-amd64 包
-        script: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go build -o peg-freebsd-amd64
+        script: GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go build -o peg-freebsd-amd64 ./cmd/peg
       - name: 构建 freebsd-arm64 包
-        script: GOOS=freebsd GOARCH=arm64 CGO_ENABLED=0 go build -o peg-freebsd-arm64
+        script: GOOS=freebsd GOARCH=arm64 CGO_ENABLED=0 go build -o peg-freebsd-arm64 ./cmd/peg
       - name: release 上传附件
         image: cnbcool/attachments:latest
         settings:
