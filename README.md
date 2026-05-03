@@ -34,12 +34,13 @@ curl https://yourdomain.com/abcd
 
 ### 设置别名
 
+Linux/MacOS:
 ```bash
-# Linux/MacOS:
 alias peg="curl -T - https://yourdomain.com"
-
-# Windows:
-set peg="curl -T - https://yourdomain.com"
+```
+Windows:
+```powershell
+function peg { $input | curl -T - https://yourdomain.com }
 ```
 
 那么你就可以使用 `peg` 命令了：

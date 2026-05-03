@@ -9,7 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	_ "embed"
 )
+
+//go:embed index.html
+var indexHTML string
 
 type Server struct {
 	settings  Settings
@@ -34,7 +39,19 @@ func NewServer(settings Settings, storage *Storage, logger *Logger, ratelimit *R
 func (s *Server) Run() error {
 	addr := fmt.Sprintf("%s:%d", s.settings.ListenAddr, s.settings.Port)
 
-	handler := http.HandlerFunc(s.handleRoot)
+	handler := http.Handler(http.HandlerFunc(s.handleRoot))
+
+	if s.settings.BasePath != "" {
+		bp := s.settings.BasePath
+		if !strings.HasPrefix(bp, "/") {
+			bp = "/" + bp
+		}
+		if strings.HasSuffix(bp, "/") {
+			bp = strings.TrimSuffix(bp, "/")
+		}
+		handler = http.StripPrefix(bp, handler)
+		s.settings.BasePath = bp
+	}
 
 	srv := &http.Server{
 		Addr:         addr,
@@ -105,7 +122,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		scheme = "https"
 	}
 	host := r.Host
-	url := fmt.Sprintf("%s://%s/%s\n", scheme, host, slug)
+	url := fmt.Sprintf("%s://%s%s/%s\n", scheme, host, s.settings.BasePath, slug)
 
 	log.Printf("[STATUS] Received %d bytes from %s (%s), saved to: %s", len(data), ip, hostname, slug)
 	log.Println("============================================================")
@@ -127,7 +144,9 @@ func (s *Server) handleView(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Forwarded-Proto") == "https" {
 			scheme = "https"
 		}
-		fmt.Fprint(w, `<html><body><h1>Peg</h1><p>Use <code>curl -T - `+scheme+`://`+r.Host+`/</code> to upload.</p></body></html>`)
+		baseURL := scheme + "://" + r.Host + s.settings.BasePath
+		html := strings.ReplaceAll(indexHTML, "{{BASE_URL}}", baseURL)
+		w.Write([]byte(html))
 		return
 	}
 

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Peg · 轻量 Pastebin</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --accent: #3b82f6;
+      --accent-light: #eff6ff;
+      --green: #059669;
+      --code-bg: #f1f5f9;
+      --radius-card: 20px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.03), 0 8px 20px rgba(0,0,0,0.03);
+      --shadow-hover: 0 8px 25px rgba(0,0,0,0.05);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      margin: 0;
+    }
+
+    .container {
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 头部 */
+    .hero {
+      text-align: center;
+      margin-bottom: 42px;
+    }
+
+    .hero h1 {
+      font-size: 2.8rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #0f172a;
+      margin-bottom: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero h1 span {
+      background: #3b82f6;
+      color: white;
+      font-size: 1.4rem;
+      padding: 4px 14px;
+      border-radius: 40px;
+      letter-spacing: 0;
+      font-weight: 600;
+    }
+
+    .hero p {
+      font-size: 1.1rem;
+      color: #475569;
+      max-width: 500px;
+      margin: 10px auto 0;
+    }
+
+    .tagline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 16px;
+      background: #f1f5f9;
+      padding: 6px 18px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* 卡片网格 */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      transition: all 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-hover);
+      border-color: #cbd5e1;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 650;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #1e293b;
+      letter-spacing: -0.01em;
+    }
+
+    .step {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      background: #eff6ff;
+      color: #2563eb;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-content p {
+      font-size: 0.9rem;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    .code-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      color: #1e293b;
+      line-height: 1.6;
+    }
+
+    .code-box .comment { color: #64748b; }
+    .code-box .cmd { color: #0d9488; font-weight: 600; }
+    .code-box .url { color: #2563eb; font-weight: 500; }
+    .code-box .arrow { color: #94a3b8; }
+
+    .alias-note {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-bottom: 12px;
+    }
+
+    /* 特性卡片行 */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .feature-item {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 18px 12px;
+      text-align: left;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+      transition: all 0.2s;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+
+    .feature-item:hover {
+      border-color: #93c5fd;
+      box-shadow: 0 10px 20px -10px rgba(59,130,246,0.15);
+      transform: translateY(-2px);
+    }
+
+    .feature-icon {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .feature-item h3 {
+      font-size: 0.9rem;
+      font-weight: 650;
+      margin-bottom: 4px;
+      color: #0f172a;
+    }
+
+    .feature-item p {
+      font-size: 0.78rem;
+      color: #64748b;
+      line-height: 1.4;
+    }
+
+    a.feature-item:hover h3 {
+      color: #2563eb;
+    }
+
+    .alias-section {
+      margin-top: 12px;
+    }
+
+    .alias-section h2 {
+      font-size: 1.1rem;
+      font-weight: 650;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #1e293b;
+      letter-spacing: -0.01em;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 7px 0;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .tab-btn:hover {
+      color: #334155;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .tab-panel .alias-note {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    .tab-panel .code-box {
+      margin-bottom: 10px;
+    }
+
+    .tab-panel .code-box:last-child {
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 700px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .features {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .hero h1 {
+        font-size: 2.2rem;
+      }
+    }
+
+    @media (max-width: 450px) {
+      .features {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <h1>
+      Peg
+      <span>paste</span>
+    </h1>
+    <p>命令行便签 · 把终端输出钉上布告板</p>
+    <div class="tagline">⚡ curl 上传 · 链接即分享</div>
+  </div>
+
+  <div class="grid">
+    <!-- 上传卡片 -->
+    <div class="card">
+      <h2>📤 上传内容</h2>
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <p>管道传入文本</p>
+          <div class="code-box"><code><span class="cmd">echo</span> "hello" <span class="arrow">|</span> <span class="cmd">curl</span> -T - {{BASE_URL}}</code></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <p>捕获命令输出</p>
+          <div class="code-box"><code><span class="cmd">ls</span> -la <span class="arrow">|</span> <span class="cmd">curl</span> -T - {{BASE_URL}}</code></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <p>返回唯一链接</p>
+          <div class="code-box"><code><span class="url">{{BASE_URL}}/a3f8c2</span></code></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 查看与别名卡片 -->
+    <div class="card">
+      <h2>👀 查看 & 别名</h2>
+      <p style="font-size:0.9rem; color:#475569; margin-bottom:12px;">浏览器打开链接，或用 curl 获取原始内容：</p>
+      <div class="code-box" style="margin-bottom:20px;"><code><span class="cmd">curl</span> {{BASE_URL}}/a3f8c2</code></div>
+
+      <div class="alias-section">
+        <h2>⌨️ 设置快捷命令</h2>
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="unix" onclick="switchTab(this)">macOS / Linux</button>
+          <button class="tab-btn" data-tab="win" onclick="switchTab(this)">Windows</button>
+        </div>
+        <div class="tab-panel active" id="tab-unix">
+          <p class="alias-note">将别名加入 <code>.bashrc</code> / <code>.zshrc</code></p>
+          <div class="code-box"><code><span class="cmd">alias</span> peg=<span class="url">"curl -T - {{BASE_URL}}"</span></code></div>
+          <div class="code-box"><code><span class="cmd">cat</span> error.log <span class="arrow">|</span> peg</code></div>
+        </div>
+        <div class="tab-panel" id="tab-win">
+          <p class="alias-note">将函数加入 PowerShell 配置文件 <code>$PROFILE</code></p>
+          <div class="code-box"><code><span class="cmd">function</span> peg { <span class="cmd">$input</span> <span class="arrow">|</span> <span class="cmd">curl</span> -T - {{BASE_URL}} }</code></div>
+          <div class="code-box"><code><span class="cmd">Get-Content</span> error.log <span class="arrow">|</span> peg</code></div>
+        </div>
+      </div>
+      <script>
+      function switchTab(btn) {
+        var tab = btn.getAttribute('data-tab');
+        var card = btn.closest('.alias-section');
+        card.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+        card.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        document.getElementById('tab-' + tab).classList.add('active');
+      }
+      </script>
+    </div>
+  </div>
+
+  <!-- 特性卡片 -->
+  <div class="card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+    <h2>✨ 特性</h2>
+    <div class="features">
+      <div class="feature-item">
+        <span class="feature-icon">🚀</span>
+        <h3>零依赖</h3>
+        <p>只需 curl 即可上传</p>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">🐳</span>
+        <h3>Docker 部署</h3>
+        <p>一条命令即刻运行</p>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">🛡️</span>
+        <h3>速率限制</h3>
+        <p>内置 IP 策略保护</p>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">📄</span>
+        <h3>语法高亮</h3>
+        <p>自动识别文件类型</p>
+      </div>
+      <a class="feature-item" href="https://cnb.cool/Anyexyz/Tools/peg" target="_blank" rel="noopener">
+        <span class="feature-icon">📦</span>
+        <h3>开源仓库</h3>
+        <p>MIT 协议 · 开放源码</p>
+      </a>
+    </div>
+  </div>
+</div>
+</body>
+</html>
