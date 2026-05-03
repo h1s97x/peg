@@ -123,7 +123,7 @@ func (s *Server) handleView(w http.ResponseWriter, r *http.Request) {
 
 	if slug == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, `<html><body><h1>Fiche</h1><p>Use <code>curl -X POST --data-binary @- https://`+r.Host+`/</code> to upload.</p></body></html>`)
+		fmt.Fprint(w, `<html><body><h1>Peg</h1><p>Use <code>curl -T - http://`+r.Host+`/</code> to upload.</p></body></html>`)
 		return
 	}
 
