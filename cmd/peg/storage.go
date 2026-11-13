@@ -28,7 +28,9 @@ func (s *Storage) Save(data []byte) (string, error) {
 			slug := s.generateSlug(length)
 
 			path := filepath.Join(s.outputDir, slug)
-			err := os.MkdirAll(path, 0755)
+			// os.Mkdir 在目录已存在时返回 ErrExist，据此触发外层重试；
+			// MkdirAll 对已存在目录返回 nil，会让重试逻辑失效并覆盖旧内容。
+			err := os.Mkdir(path, 0755)
 			if err == nil {
 				filePath := filepath.Join(s.outputDir, slug, "index.txt")
 				tmpPath := filePath + ".tmp"
