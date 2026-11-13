@@ -49,11 +49,19 @@ func (rl *RateLimiter) Allow(ip string, method string) bool {
 
 	switch method {
 	case "POST", "PUT":
+		// postMax <= 0 表示不限制，直接放行。
+		if rl.postMax <= 0 {
+			return true
+		}
 		if entry.postCount >= rl.postMax {
 			return false
 		}
 		entry.postCount++
 	case "GET":
+		// getMax <= 0 表示不限制，直接放行。
+		if rl.getMax <= 0 {
+			return true
+		}
 		if entry.getCount >= rl.getMax {
 			return false
 		}
